@@ -10,7 +10,7 @@
     "dev": "node scripts/dev.cjs",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "build:native": "node-gyp rebuild --target=45.3.2 --arch=x64 --dist-url=https://electronjs.org/headers",
+    "build:native": "node scripts/build-native.cjs",
     "build:win": "npm run build && electron-builder --win",
     "build:mac": "npm run build && electron-builder --mac",
     "lint": "eslint . --ext .ts,.tsx"
@@ -42,10 +42,12 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwindcss": "^3.4.10",
+    "tar": "^8.1.4",
     "typescript": "^5.5.4",
     "vite": "^8.3.8"
   },
   "build": {
+    "beforeBuild": "scripts/before-native-build.cjs",
     "appId": "com.trackpad.controller",
     "productName": "TrackPad Controller",
     "asar": true,
@@ -94,7 +96,13 @@
   },
   "overrides": {
     "postcss": "$postcss",
-    "minimatch@>=7.0.0 <11.0.1": "^11.0.8"
+    "minimatch@>=7.0.0 <11.0.10": "^11.0.10",
+    "app-builder-lib": {
+      "tar": "^8.1.4"
+    },
+    "node-gyp": {
+      "tar": "^7.5.24"
+    }
   },
   "engines": {
     "node": ">=22.12.0"
