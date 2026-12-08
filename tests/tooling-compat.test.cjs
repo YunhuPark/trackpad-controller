@@ -9,6 +9,42 @@ const { promisify } = require('node:util');
 const { createRequire } = require('node:module');
 const fromGyp = createRequire(require.resolve('node-gyp/package.json'));
 
+test('actual node-gyp installer streams verified synthetic headers and rejects checksum mismatch', async () => {
+  const http = require('node:http'); const { createHash } = require('node:crypto');
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'trackpad-gyp-install-'));
+  const source = path.join(root, 'src'); await fs.mkdir(source);
+  await fs.writeFile(path.join(source, 'node.h'), 'fixture');
+  const file = path.join(root, 'headers.tgz');
+  await require('tar').create({ file, cwd: source, gzip: true, prefix: 'node-v24.23.0' }, ['node.h']);
+  const archive = await fs.readFile(file); const library = Buffer.from('synthetic import library');
+  const sha = b => createHash('sha256').update(b).digest('hex');
+  let corrupt = false;
+  const server = http.createServer((request, response) => {
+    if (request.url.endsWith('headers.tar.gz')) response.end(archive);
+    else if (request.url.endsWith('node.lib')) response.end(library);
+    else if (request.url.endsWith('SHASUMS256.txt')) response.end(
+      `${corrupt ? '0'.repeat(64) : sha(archive)}  node-v24.23.0-headers.tar.gz\n${sha(library)}  win-x64/node.lib\n`);
+    else { response.statusCode = 404; response.end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    for (const mode of ['remote', 'file', 'bad']) {
+      const invalid = mode === 'bad';
+      corrupt = invalid;
+      const gyp = require('node-gyp')();
+      gyp.devDir = path.join(root, mode);
+      gyp.opts = { target: '24.23.0', arch: 'x64', disturl: `http://127.0.0.1:${server.address().port}`, noproxy: '*' };
+      if (mode === 'file') gyp.opts.tarball = file;
+      const install = require('node-gyp/lib/install');
+      if (invalid) await assert.rejects(install(gyp, []), /checksum/);
+      else {
+        await install(gyp, []);
+        assert.equal(await fs.readFile(path.join(gyp.devDir, '24.23.0', 'node.h'), 'utf8'), 'fixture');
+      }
+    }
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
 test('every locked legacy consumer runs the reviewed adapter and no vulnerable backend remains', async () => {
   const requests = [
     ['node-gyp', 'tar', 'tar-compat'],
