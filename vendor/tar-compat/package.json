@@ -1,0 +1,9 @@
+{
+  "name": "@trackpad/tar-compat",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "main": "index.cjs",
+  "dependencies": { "tar-modern": "npm:tar@8.1.5" },
+  "engines": { "node": ">=22.12.0" }
+}
