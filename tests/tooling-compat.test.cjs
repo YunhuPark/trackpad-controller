@@ -21,7 +21,8 @@ test('every locked legacy consumer runs the reviewed adapter and no vulnerable b
   for (const [consumer, name, directory] of requests) {
     const req = createRequire(consumer.endsWith('.json') ? consumer : require.resolve(consumer + '/package.json'));
     const entry = req.resolve(name);
-    assert.equal(await fs.readFile(entry, 'utf8'), await fs.readFile(path.join(__dirname, '..', 'vendor', directory, 'index.cjs'), 'utf8'));
+    const canonical = text => text.replaceAll('\r\n', '\n');
+    assert.equal(canonical(await fs.readFile(entry, 'utf8')), canonical(await fs.readFile(path.join(__dirname, '..', 'vendor', directory, 'index.cjs'), 'utf8')));
     const pkg = JSON.parse(await fs.readFile(path.join(path.dirname(entry), 'package.json'), 'utf8'));
     assert.equal(pkg.name, '@trackpad/' + directory);
     assert.deepEqual(pkg, JSON.parse(await fs.readFile(path.join(__dirname, '..', 'vendor', directory, 'package.json'), 'utf8')));
@@ -92,6 +93,8 @@ test('glob adapter preserves callback, promisify, sync and patched absolute-igno
   assert.deepEqual(await promisify(glob.glob)('missing-*.txt', opts), []);
   assert.deepEqual(glob.sync('missing-*.txt', { ...opts, nonull: true }), ['missing-*.txt']);
   assert.deepEqual(glob.sync('{a.txt,missing-{one,two}.txt}', { ...opts, nonull: true }), ['a.txt', 'missing-one.txt', 'missing-two.txt']);
+  assert.deepEqual(glob.sync('hidden/secret.txt', { ...opts, nonull: true }), []);
+  assert.deepEqual(await promisify(glob)('hidden/secret.txt', { ...opts, nonull: true }), []);
   assert.equal(glob.hasMagic('*.txt'), true); assert.equal(glob.hasMagic('a.txt'), false);
   assert.equal(glob.hasMagic('{a,b}.txt'), true);
   assert.equal(glob.hasMagic('{a,b}.txt', { nobrace: true }), false);

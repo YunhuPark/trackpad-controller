@@ -16,8 +16,16 @@ function patternsFor(pattern, options) {
 
 function finish(groups, patterns, options) {
   const matches = [...new Set(groups.flatMap((matches, i) =>
-    matches.length || !options.nonull ? matches : [patterns[i]]))];
+    matches.length || !options.nonull ? matches : fallback(patterns[i], options)))];
   return options.nosort ? matches : matches.sort((a, b) => a.localeCompare(b, 'en'));
+}
+
+function fallback(pattern, options) {
+  if (!options.ignore) return [pattern];
+  const normalized = optionsFor(options);
+  const walker = new modern.Glob(pattern, normalized);
+  const ignored = new modern.Ignore([].concat(options.ignore), normalized, walker.scurry.cwd);
+  return ignored.ignored(walker.scurry.cwd.resolve(pattern)) ? [] : [pattern];
 }
 
 function glob(pattern, options, callback) {
