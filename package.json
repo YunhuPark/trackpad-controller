@@ -103,7 +103,9 @@
     "node-gyp": {
       "tar": "https://raw.githubusercontent.com/YunhuPark/trackpad-controller/30a5318349872a9fd9c4f64237222e76eb369bd1/vendor/trackpad-tar-compat-1.0.0.tgz"
     },
-    "glob@<8": "https://raw.githubusercontent.com/YunhuPark/trackpad-controller/597e3031eedc8e3e3eda0ac49bdf8de4a8ea6f6b/vendor/trackpad-glob-compat-1.0.1.tgz"
+    "glob@<8": "https://raw.githubusercontent.com/YunhuPark/trackpad-controller/597e3031eedc8e3e3eda0ac49bdf8de4a8ea6f6b/vendor/trackpad-glob-compat-1.0.1.tgz",
+    "semver@>=7.0.0": "^7.8.6",
+    "semver@>=6.0.0": "^6.3.2"
   },
   "engines": {
     "node": ">=22.12.0"
