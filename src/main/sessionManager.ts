@@ -99,12 +99,26 @@ export function initSessionManager() {
   })
 
   // ── Built-in Preset Load ──────────────────────────────────────
+  // Reject ASCII control characters (0x00-0x1f) via char codes instead of a
+  // control-character regex, which ESLint's no-control-regex rule forbids.
+  const hasControlChar = (value: string): boolean => {
+    for (let i = 0; i < value.length; i++) {
+      if (value.charCodeAt(i) < 0x20) return true
+    }
+    return false
+  }
   ipcMain.handle('preset-load-builtin', (_event, filename: string) => {
     try {
       const dir = process.env['ELECTRON_RENDERER_URL']
         ? join(app.getAppPath(), 'resources', 'presets')
         : join(process.resourcesPath, 'presets')
-      if (typeof filename !== 'string' || !/^[^\\/:\x00-\x1f]+\.(tpz|json)$/.test(filename) || filename === '.' || filename === '..') {
+      if (
+        typeof filename !== 'string' ||
+        hasControlChar(filename) ||
+        !/^[^\\/:]+\.(tpz|json)$/.test(filename) ||
+        filename === '.' ||
+        filename === '..'
+      ) {
         return { error: 'Invalid preset filename' }
       }
       const root = realpathSync(dir)
