@@ -4,7 +4,7 @@
  */
 import { ipcMain, app, dialog } from 'electron'
 import { join } from 'path'
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'fs'
+import { readFileSync, writeFileSync, existsSync, readdirSync, lstatSync, realpathSync } from 'fs'
 
 export function initSessionManager() {
   const SESSION_PATH = join(app.getPath('userData'), 'session.json')
@@ -91,7 +91,7 @@ export function initSessionManager() {
         : join(process.resourcesPath, 'presets')
       if (!existsSync(dir)) return []
       return readdirSync(dir)
-        .filter((f) => f.endsWith('.tpz') || f.endsWith('.json'))
+        .filter((f) => /\.(tpz|json)$/.test(f) && lstatSync(join(dir, f)).isFile())
         .map((f) => ({ name: f.replace(/\.(tpz|json)$/, ''), file: f }))
     } catch (_) {
       return []
@@ -104,7 +104,16 @@ export function initSessionManager() {
       const dir = process.env['ELECTRON_RENDERER_URL']
         ? join(app.getAppPath(), 'resources', 'presets')
         : join(process.resourcesPath, 'presets')
-      const raw = readFileSync(join(dir, filename), 'utf-8')
+      if (typeof filename !== 'string' || !/^[^\\/:\x00-\x1f]+\.(tpz|json)$/.test(filename) || filename === '.' || filename === '..') {
+        return { error: 'Invalid preset filename' }
+      }
+      const root = realpathSync(dir)
+      const target = join(root, filename)
+      const stat = lstatSync(target)
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink > 1 || realpathSync(target) !== target) {
+        return { error: 'Invalid preset file' }
+      }
+      const raw = readFileSync(target, 'utf-8')
       return { ok: true, preset: JSON.parse(raw) }
     } catch (e) {
       return { error: String(e) }
