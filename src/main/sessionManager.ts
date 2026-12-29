@@ -4,7 +4,7 @@
  */
 import { ipcMain, app, dialog } from 'electron'
 import { join } from 'path'
-import { readFileSync, writeFileSync, existsSync, readdirSync } from 'fs'
+import { readFileSync, writeFileSync, existsSync, readdirSync, lstatSync, realpathSync } from 'fs'
 
 export function initSessionManager() {
   const SESSION_PATH = join(app.getPath('userData'), 'session.json')
@@ -91,7 +91,7 @@ export function initSessionManager() {
         : join(process.resourcesPath, 'presets')
       if (!existsSync(dir)) return []
       return readdirSync(dir)
-        .filter((f) => f.endsWith('.tpz') || f.endsWith('.json'))
+        .filter((f) => /\.(tpz|json)$/.test(f) && lstatSync(join(dir, f)).isFile())
         .map((f) => ({ name: f.replace(/\.(tpz|json)$/, ''), file: f }))
     } catch (_) {
       return []
@@ -99,12 +99,35 @@ export function initSessionManager() {
   })
 
   // ── Built-in Preset Load ──────────────────────────────────────
+  // Reject ASCII control characters (0x00-0x1f) via char codes instead of a
+  // control-character regex, which ESLint's no-control-regex rule forbids.
+  const hasControlChar = (value: string): boolean => {
+    for (let i = 0; i < value.length; i++) {
+      if (value.charCodeAt(i) < 0x20) return true
+    }
+    return false
+  }
   ipcMain.handle('preset-load-builtin', (_event, filename: string) => {
     try {
       const dir = process.env['ELECTRON_RENDERER_URL']
         ? join(app.getAppPath(), 'resources', 'presets')
         : join(process.resourcesPath, 'presets')
-      const raw = readFileSync(join(dir, filename), 'utf-8')
+      if (
+        typeof filename !== 'string' ||
+        hasControlChar(filename) ||
+        !/^[^\\/:]+\.(tpz|json)$/.test(filename) ||
+        filename === '.' ||
+        filename === '..'
+      ) {
+        return { error: 'Invalid preset filename' }
+      }
+      const root = realpathSync(dir)
+      const target = join(root, filename)
+      const stat = lstatSync(target)
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink > 1 || realpathSync(target) !== target) {
+        return { error: 'Invalid preset file' }
+      }
+      const raw = readFileSync(target, 'utf-8')
       return { ok: true, preset: JSON.parse(raw) }
     } catch (e) {
       return { error: String(e) }
